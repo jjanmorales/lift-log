@@ -1,0 +1,227 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Lift Log">
+<title>Lift Log</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@300;400;500&display=swap" rel="stylesheet">
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  :root {
+    --bg: #080808; --bg2: #0d0d0d; --border: #1c1c1c; --border2: #141414;
+    --text: #e8e8e8; --text-dim: #555; --text-faint: #282828;
+    --accent: #e8a838; --up: #5cb87a; --down: #d95f5f;
+    --sticky-bg: #080808; --sticky-bg2: #0d0d0d;
+  }
+  html, body { background: var(--bg); color: var(--text); font-family: 'DM Mono', monospace; min-height: 100vh; -webkit-text-size-adjust: 100%; overscroll-behavior: none; }
+  .header { display: flex; align-items: center; gap: 10px; padding: 18px 20px 14px; border-bottom: 1px solid var(--border); position: sticky; top: 0; background: var(--bg); z-index: 10; }
+  .header-title { font-size: 10px; letter-spacing: 0.22em; color: var(--text-dim); text-transform: uppercase; }
+  .header-sep { color: var(--border); font-size: 11px; }
+  .header-week { font-size: 11px; color: var(--accent); letter-spacing: 0.1em; }
+  .table-wrap { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+  table { border-collapse: collapse; width: 100%; min-width: 660px; }
+  thead th { font-size: 9px; font-weight: 400; letter-spacing: 0.14em; text-transform: uppercase; padding: 10px 10px; text-align: center; color: var(--text-faint); border-bottom: 2px solid transparent; cursor: pointer; white-space: nowrap; transition: color 0.15s; min-width: 52px; }
+  thead th.current-week { color: var(--accent); border-bottom-color: var(--accent); }
+  thead th.name-col { text-align: left; padding-left: 20px; min-width: 140px; position: sticky; left: 0; background: var(--bg); z-index: 3; border-right: 1px solid var(--border); cursor: default; border-bottom: 2px solid transparent; }
+  thead th.del-col { min-width: 36px; width: 36px; cursor: default; }
+  tbody tr { border-top: 1px solid var(--border2); }
+  tbody tr:nth-child(even) { background: var(--bg2); }
+  tbody tr:nth-child(even) td.name-cell { background: var(--sticky-bg2); }
+  td.name-cell { position: sticky; left: 0; background: var(--sticky-bg); z-index: 2; border-right: 1px solid var(--border); padding: 0; min-width: 140px; }
+  .name-display { padding: 13px 20px; font-size: 13px; color: #bbb; cursor: text; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 180px; }
+  .name-input { display: block; width: 100%; background: transparent; border: none; border-bottom: 1px solid var(--accent); color: var(--text); font-family: 'DM Mono', monospace; font-size: 13px; padding: 13px 20px; outline: none; }
+  td.weight-cell { padding: 0; text-align: center; }
+  td.weight-cell.current-week { background: rgba(232,168,56,0.03); }
+  .weight-display { padding: 13px 6px; font-size: 13px; cursor: pointer; min-height: 46px; display: flex; align-items: center; justify-content: center; gap: 3px; color: var(--text-faint); }
+  .weight-display.has-val { color: #777; }
+  .weight-display.current-week.has-val { color: var(--text); }
+  .weight-display .dot { font-size: 18px; line-height: 1; color: var(--text-faint); }
+  .arrow-up { font-size: 7px; color: var(--up); }
+  .arrow-down { font-size: 7px; color: var(--down); }
+  .weight-display.val-up { color: var(--up); }
+  .weight-display.val-down { color: var(--down); }
+  .weight-input { width: 100%; background: transparent; border: none; border-bottom: 1px solid var(--accent); color: var(--text); font-family: 'DM Mono', monospace; font-size: 13px; text-align: center; padding: 13px 4px; outline: none; display: block; }
+  td.del-cell { text-align: center; padding: 0 6px; }
+  .del-btn { background: none; border: none; color: var(--border); font-size: 16px; cursor: pointer; padding: 4px 6px; line-height: 1; transition: color 0.15s; font-family: inherit; }
+  .del-btn:hover, .del-btn:active { color: var(--down); }
+  tr.add-row td { border-top: 1px solid var(--border2); }
+  .add-name-input { display: block; width: 100%; background: transparent; border: none; border-bottom: 1px solid #444; color: var(--text); font-family: 'DM Mono', monospace; font-size: 13px; padding: 13px 20px; outline: none; }
+  .add-name-input::placeholder { color: #333; }
+  .add-actions { padding: 13px 16px; display: flex; gap: 14px; align-items: center; }
+  .add-confirm { font-size: 10px; color: var(--accent); cursor: pointer; letter-spacing: 0.1em; background: none; border: none; font-family: inherit; }
+  .add-cancel { font-size: 10px; color: #444; cursor: pointer; background: none; border: none; font-family: inherit; }
+  .footer { padding: 14px 20px 20px; display: flex; align-items: center; gap: 16px; }
+  .add-btn { background: none; border: 1px solid var(--border); color: var(--text-dim); font-family: 'DM Mono', monospace; font-size: 10px; letter-spacing: 0.16em; text-transform: uppercase; padding: 8px 14px; cursor: pointer; transition: border-color 0.15s, color 0.15s; }
+  .add-btn:hover, .add-btn:active { border-color: var(--accent); color: var(--accent); }
+  .hint { padding: 0 20px 20px; font-size: 9px; color: #222; letter-spacing: 0.1em; }
+  @supports (padding-bottom: env(safe-area-inset-bottom)) { .hint { padding-bottom: calc(20px + env(safe-area-inset-bottom)); } }
+</style>
+</head>
+<body>
+<div class="header">
+  <span class="header-title">Lift Log</span>
+  <span class="header-sep">·</span>
+  <span class="header-week" id="header-week"></span>
+</div>
+<div class="table-wrap">
+  <table id="main-table">
+    <thead>
+      <tr id="week-header-row">
+        <th class="name-col">Exercise</th>
+        <th class="del-col"></th>
+      </tr>
+    </thead>
+    <tbody id="tbody"></tbody>
+  </table>
+</div>
+<div class="footer" id="footer">
+  <button class="add-btn" id="add-btn">+ Add Exercise</button>
+</div>
+<div class="hint">Tap cell to edit · Tap name to rename · ▲▼ vs prior week</div>
+<script>
+(function() {
+  const WEEKS = Array.from({length: 12}, (_, i) => `W${i + 1}`);
+  const STORAGE_KEY = 'liftlog-v1';
+  const WEEK_START_KEY = 'liftlog-weekstart';
+  let workouts = loadWorkouts();
+  let currentWeek = getCurrentWeek();
+  let editingCell = null;
+  let editingName = null;
+  let addingNew = false;
+
+  function loadWorkouts() {
+    try { const raw = localStorage.getItem(STORAGE_KEY); if (raw) return JSON.parse(raw); } catch(e) {}
+    return [
+      { id: 1, name: 'Bench Press', weights: {} },
+      { id: 2, name: 'Squat', weights: {} },
+      { id: 3, name: 'Deadlift', weights: {} },
+    ];
+  }
+
+  function saveWorkouts() {
+    try { localStorage.setItem(STORAGE_KEY, JSON.stringify(workouts)); } catch(e) {}
+  }
+
+  function getCurrentWeek() {
+    try {
+      let startMs = localStorage.getItem(WEEK_START_KEY);
+      if (!startMs) { startMs = String(Date.now()); localStorage.setItem(WEEK_START_KEY, startMs); }
+      const weeksElapsed = Math.floor((Date.now() - parseInt(startMs)) / (7 * 24 * 60 * 60 * 1000));
+      return `W${Math.min(weeksElapsed, 11) + 1}`;
+    } catch(e) { return 'W1'; }
+  }
+
+  function render() {
+    document.getElementById('header-week').textContent = currentWeek + ' this week';
+    renderHeader();
+    renderBody();
+    renderFooter();
+  }
+
+  function renderHeader() {
+    const row = document.getElementById('week-header-row');
+    row.querySelectorAll('th.week-th').forEach(el => el.remove());
+    const delTh = row.querySelector('th.del-col');
+    WEEKS.forEach(wk => {
+      const th = document.createElement('th');
+      th.className = 'week-th' + (wk === currentWeek ? ' current-week' : '');
+      th.textContent = wk;
+      th.addEventListener('click', () => { currentWeek = wk; render(); });
+      row.insertBefore(th, delTh);
+    });
+  }
+
+  function renderBody() {
+    const tbody = document.getElementById('tbody');
+    tbody.innerHTML = '';
+    workouts.forEach((workout) => {
+      const tr = document.createElement('tr');
+      const nameTd = document.createElement('td');
+      nameTd.className = 'name-cell';
+      if (editingName === workout.id) {
+        const inp = document.createElement('input');
+        inp.className = 'name-input'; inp.type = 'text'; inp.value = workout.name;
+        inp.addEventListener('blur', () => { workout.name = inp.value.trim() || workout.name; saveWorkouts(); editingName = null; render(); });
+        inp.addEventListener('keydown', e => { if (e.key === 'Enter') inp.blur(); if (e.key === 'Escape') { editingName = null; render(); } });
+        nameTd.appendChild(inp);
+        setTimeout(() => inp.focus(), 0);
+      } else {
+        const div = document.createElement('div');
+        div.className = 'name-display'; div.textContent = workout.name;
+        div.addEventListener('click', () => { editingName = workout.id; render(); });
+        nameTd.appendChild(div);
+      }
+      tr.appendChild(nameTd);
+      WEEKS.forEach(wk => {
+        const td = document.createElement('td');
+        td.className = 'weight-cell' + (wk === currentWeek ? ' current-week' : '');
+        const val = workout.weights[wk] || '';
+        const prevWk = WEEKS[WEEKS.indexOf(wk) - 1];
+        const prevVal = prevWk ? (workout.weights[prevWk] || '') : '';
+        const up = val && prevVal && parseFloat(val) > parseFloat(prevVal);
+        const down = val && prevVal && parseFloat(val) < parseFloat(prevVal);
+        if (editingCell && editingCell.id === workout.id && editingCell.week === wk) {
+          const inp = document.createElement('input');
+          inp.className = 'weight-input'; inp.type = 'text'; inp.inputMode = 'decimal'; inp.value = val;
+          inp.addEventListener('blur', () => { const v = inp.value.trim(); if (v) workout.weights[wk] = v; else delete workout.weights[wk]; saveWorkouts(); editingCell = null; render(); });
+          inp.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === 'Tab') { e.preventDefault(); inp.blur(); } if (e.key === 'Escape') { editingCell = null; render(); } });
+          td.appendChild(inp);
+          setTimeout(() => { inp.focus(); inp.select(); }, 0);
+        } else {
+          const div = document.createElement('div');
+          div.className = 'weight-display' + (val ? ' has-val' : '') + (wk === currentWeek ? ' current-week' : '') + (up ? ' val-up' : '') + (down ? ' val-down' : '');
+          if (val) {
+            div.appendChild(document.createTextNode(val));
+            if (up) { const a = document.createElement('span'); a.className = 'arrow-up'; a.textContent = '▲'; div.appendChild(a); }
+            else if (down) { const a = document.createElement('span'); a.className = 'arrow-down'; a.textContent = '▼'; div.appendChild(a); }
+          } else { const dot = document.createElement('span'); dot.className = 'dot'; dot.textContent = '·'; div.appendChild(dot); }
+          div.addEventListener('click', () => { editingCell = {id: workout.id, week: wk}; render(); });
+          td.appendChild(div);
+        }
+        tr.appendChild(td);
+      });
+      const delTd = document.createElement('td'); delTd.className = 'del-cell';
+      const delBtn = document.createElement('button'); delBtn.className = 'del-btn'; delBtn.textContent = '×';
+      delBtn.addEventListener('click', () => { workouts = workouts.filter(w => w.id !== workout.id); saveWorkouts(); render(); });
+      delTd.appendChild(delBtn); tr.appendChild(delTd);
+      tbody.appendChild(tr);
+    });
+    if (addingNew) {
+      const tr = document.createElement('tr'); tr.className = 'add-row';
+      const nameTd = document.createElement('td'); nameTd.className = 'name-cell';
+      const inp = document.createElement('input'); inp.className = 'add-name-input'; inp.type = 'text'; inp.placeholder = 'Exercise name…';
+      inp.addEventListener('keydown', e => { if (e.key === 'Enter') confirmAdd(inp.value); if (e.key === 'Escape') { addingNew = false; render(); } });
+      nameTd.appendChild(inp); tr.appendChild(nameTd);
+      const actionsTd = document.createElement('td'); actionsTd.colSpan = WEEKS.length + 1; actionsTd.className = 'weight-cell';
+      const actDiv = document.createElement('div'); actDiv.className = 'add-actions';
+      const confirmBtn = document.createElement('button'); confirmBtn.className = 'add-confirm'; confirmBtn.textContent = 'add ↵';
+      confirmBtn.addEventListener('click', () => confirmAdd(inp.value));
+      const cancelBtn = document.createElement('button'); cancelBtn.className = 'add-cancel'; cancelBtn.textContent = 'cancel';
+      cancelBtn.addEventListener('click', () => { addingNew = false; render(); });
+      actDiv.appendChild(confirmBtn); actDiv.appendChild(cancelBtn); actionsTd.appendChild(actDiv); tr.appendChild(actionsTd);
+      tbody.appendChild(tr);
+      setTimeout(() => inp.focus(), 0);
+    }
+  }
+
+  function renderFooter() {
+    document.getElementById('footer').style.display = addingNew ? 'none' : 'flex';
+  }
+
+  function confirmAdd(name) {
+    const trimmed = (name || '').trim();
+    if (!trimmed) return;
+    workouts.push({ id: Date.now(), name: trimmed, weights: {} });
+    saveWorkouts(); addingNew = false; render();
+  }
+
+  document.getElementById('add-btn').addEventListener('click', () => { addingNew = true; render(); });
+  render();
+})();
+</script>
+</body>
+</html>
